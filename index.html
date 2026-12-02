@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>최후의 판결</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 파티 게임. 장난스럽지만 재판정의 긴장감.
+   IDEA: 외계 우주선의 감시 화면과 재판 태블릿. 위에서 내려다본 선내 지도, 빨간 비상 버튼.
+   PICTURE: 7개 구역이 복도로 이어진 우주선 지도. 헬멧 쓴 납치된 인간들이 방 안에 서 있음.
+   COLOUR+TYPE: 흑연 선체 #15181c, 바닥 #2b313a, 경보 빨강 #e5383b, 외계 하늘색 #59c3e8. Black Han Sans + Gothic A1.
+   LAYOUT: 상단 상태바, 왼쪽 큰 지도, 오른쪽 행동 패널. 600px 이하는 지도 위, 패널 아래. 회의는 전체 화면 태블릿. */
+:root{color-scheme:dark;--bg:#0e1013;--hull:#15181c;--floor:#2b313a;--line:#3c4450;--ink:#eef1f5;--dim:#9aa4b2;--red:#e5383b;--sky:#59c3e8;--gold:#ffbe0b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gothic A1",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 12% 20%,#fff8,transparent),radial-gradient(1px 1px at 70% 12%,#fff6,transparent),radial-gradient(1.5px 1.5px at 40% 80%,#fff5,transparent),radial-gradient(1px 1px at 88% 60%,#fff7,transparent),radial-gradient(1px 1px at 25% 55%,#fff4,transparent)}
+h1,h2,h3,.disp{font-family:"Black Han Sans",sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:12px;border:2px solid #000;background:#3a414b;color:var(--ink);font-weight:800;cursor:pointer;box-shadow:0 4px 0 #000}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.b-red{background:var(--red)}.b-sky{background:var(--sky);color:#06222e}.b-gold{background:var(--gold);color:#2a1d00}
+input,select,textarea{font-size:16px;background:#0b0d10;border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:96px;resize:vertical}
+label{display:block;font-weight:600;font-size:14px;color:var(--dim);margin:10px 0 4px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+.hide{display:none!important}
+.small{font-size:13px;color:var(--dim)}
+.card{background:var(--hull);border:2px solid #000;border-radius:16px;padding:16px;box-shadow:inset 0 0 0 2px #262b33}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding-top:20px}
+.hero h1{font-size:clamp(40px,7vw,72px);color:var(--ink);text-shadow:0 4px 0 #000}
+.hero h1 span{color:var(--red)}
+.story{color:#c8d0da;max-width:62ch}
+.join{display:grid;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.theories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.th{border-radius:12px;padding:10px;background:#0b0d10;border:2px solid var(--line);font-size:13px}
+.th b{display:block;font-family:"Black Han Sans";font-weight:400;font-size:18px}
+/* lobby */
+.code{font-family:"Black Han Sans";font-size:clamp(36px,6vw,56px);color:var(--gold);letter-spacing:.08em}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
+.pl{display:flex;align-items:center;gap:8px;background:#0b0d10;border:2px solid var(--line);border-radius:12px;padding:6px 10px}
+.pl svg{flex:none}
+/* game */
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--hull);border:2px solid #000;border-radius:999px;padding:6px 14px;font-weight:800;white-space:nowrap}
+.chip.imp{background:var(--red)}.chip.crew{background:var(--sky);color:#06222e}.chip.dead{background:#555}
+.timer{font-family:"Black Han Sans";font-size:28px;margin-inline-start:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
+.fig{position:relative;min-height:340px;aspect-ratio:1000/620;background:var(--hull);border:3px solid #000;border-radius:18px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.room{cursor:pointer}.room:hover rect.fl{stroke:var(--sky)}
+.side{display:grid;gap:12px;align-content:start}
+.mission{border:3px solid var(--red);background:#2a0f12}
+.acts{display:grid;gap:8px}
+.inroom{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;background:#0b0d10;border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+/* overlay */
+.ov{position:fixed;inset:0;background:#000c;display:grid;place-items:center;padding:12px;z-index:20;overflow:auto}
+.tab{width:min(1100px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#1d232b;border:4px solid #000;border-radius:22px;padding:18px;box-shadow:0 0 0 6px #3a414b,0 20px 60px #000}
+.modal{width:min(560px,100%);background:var(--hull);border:4px solid #000;border-radius:20px;padding:20px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:12px}
+.voters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.vt{display:flex;align-items:center;gap:8px;background:#0b0d10;border:2px solid var(--line);border-radius:12px;padding:6px 8px;font-weight:600}
+.vt.sus{border-color:var(--red)}.vt.dead{opacity:.4}
+.chat{height:200px;overflow:auto;background:#0b0d10;border:2px solid var(--line);border-radius:12px;padding:8px;font-size:14px}
+.chat p{margin:0 0 6px}
+.meter{height:22px;background:#0b0d10;border:2px solid #000;border-radius:8px;overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.res{font-family:"Black Han Sans";font-size:clamp(28px,5vw,44px)}
+.opt{display:grid;gap:8px}
+.opt button{text-align:start;justify-content:flex-start}
+.rules ol{padding-inline-start:1.3em;margin:.5em 0}.rules li{margin:.35em 0}.rules p{margin:.5em 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--gold);color:#2a1d00;border:3px solid #000;border-radius:14px;padding:12px 18px;font-weight:800;z-index:40;max-width:90vw}
+@media(max-width:820px){.grid,.mgrid,.hero{grid-template-columns:minmax(0,1fr)}.theories{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.2s infinite}@keyframes p{50%{opacity:.45}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="home">
+  <div class="hero">
+    <div>
+      <h1>최후의 <span>판결</span></h1>
+      <p class="story">운석 충돌로 지구는 멸망했고, 사람들은 외계인에게 납치되었습니다. 외계인은 인간을 우주선에 가두고 서바이벌 게임을 즐깁니다. 이 우주선의 법은 AI 재판관이 지키지만, 갈등이 없으면 재미가 없으니 인간의 투표도 판결에 들어갑니다. 오늘은 당신이 출전하는 날. 살아남으면 외계인과 동등한 신분을, 탈락하면 우주선 밖으로.</p>
+      <div class="theories" id="thList"></div>
+    </div>
+    <div class="card join">
+      <h2>입장하기</h2>
+      <label for="nm">닉네임</label>
+      <input id="nm" maxlength="10" placeholder="예: 레나" autocomplete="off">
+      <div class="row"><button class="b-red" id="mk">방 만들기</button><button id="solo">혼자 연습 (봇 5명)</button></div>
+      <label for="cd">방 코드로 참가</label>
+      <div class="row"><input id="cd" maxlength="4" placeholder="4자리 코드" autocomplete="off" style="text-transform:uppercase"><button class="b-sky" id="jn">참가</button></div>
+      <p class="small" id="net">실시간 연결 확인 중…</p>
+      <p class="small">처음이어도 괜찮아요. 입장하면 로비와 게임 화면에 규칙이 모두 나와 있어요. 방장 화면이 게임을 진행하니 방장은 창을 닫지 마세요.</p>
+    </div>
+  </div>
+</section>
+
+<section id="lobby" class="hide">
+  <div class="card">
+    <div class="row" style="align-items:end"><div><p class="small">방 코드 — 친구들에게 알려주세요</p><div class="code" id="lcode">----</div></div>
+    <div class="row" id="hostBtns"><select id="impN" aria-label="임포스터 수" style="flex:0 1 190px"><option value="auto">임포스터 수: 자동</option><option value="1">임포스터 1명</option><option value="2">임포스터 2명</option></select><button id="bots">봇으로 채우기</button><button id="aiTest">AI 재판관 상태</button><button class="b-red" id="start">게임 시작</button></div></div>
+    <div class="plist" id="lplayers"></div>
+    <p class="small" id="lnote"></p>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="rules"><h3>게임 방법</h3>
+<p><b>목표.</b> 시민은 3라운드 안에 임포스터를 모두 추방하면 승리. 임포스터는 3라운드를 버티거나, 시민보다 많아지면 승리.</p>
+<ol>
+<li><b>역할 확인.</b> 시작하면 시민인지 임포스터인지 알려준다. 임포스터는 동료가 누군지 안다. 6–7명이면 임포스터 2명, 4–5명이면 1명.</li>
+<li><b>탐색 (150초).</b> 지도에서 방을 눌러 이동한다. 같은 방에 있는 사람만 보인다.</li>
+<li><b>임포스터.</b> 라운드마다 "비윤리적 미션" 하나를 받는다. 같은 방의 시민에게 실행하면 그 방에 사건 현장(빨간 !)이 남는다. 이번 재판에서 임포스터가 잡히지 않으면, 라운드가 끝날 때 그 시민이 임포스터로 물든다.</li>
+<li><b>시민.</b> 사건 현장을 발견하면 신고한다. 용의자를 지목하고 왜 비윤리적인지 이론을 골라 설명해야 한다. 증거가 없어도 중앙 광장의 비상 버튼으로 한 번 재판을 열 수 있다.</li>
+<li><b>가호.</b> 무지개 연못에서 윤리 퀴즈를 맞히면 물고기를 잡는다. 외계인 관제실에 바치면 가호를 받아, 물들 때 한 번 회귀한다.</li>
+<li><b>재판.</b> 신고가 없으면 시간이 끝날 때 모두 한 명씩 지목한다. 피고는 네 이론 중 하나로 변론하고, 나머지는 토론 뒤 "추방/유지"와 자기 판단의 근거 이론을 고른다.</li>
+<li><b>판결.</b> 유죄 점수 = 추방 투표 비율 × 60% + AI 재판관 점수 × 40%. 50점 이상이면 우주선 밖으로 추방. AI 재판관은 피고가 이론을 얼마나 정확하고 논리적으로 썼는지만 본다.</li>
+</ol>
+<p><b>쓸 수 있는 이론은 넷뿐.</b> 벤담(양적 공리주의: 쾌락의 양, 최대 다수의 최대 행복) · 밀(질적 공리주의: 높은 쾌락이 더 가치 있다) · 칸트(의무론: 보편화할 수 있는 원칙, 사람을 수단으로만 대하지 말 것) · 흄(도덕감정론: 공감에서 나오는 감정이 판단의 바탕).</p></div></div>
+</section>
+
+<section id="game" class="hide">
+  <div class="bar">
+    <span class="chip" id="gRound">라운드 1/3</span>
+    <span class="chip" id="gPhase">탐색</span>
+    <span class="chip" id="gRole">역할</span>
+    <button id="rulesBtn" style="min-height:36px;padding:0 12px">규칙</button><span class="timer" id="gTimer">--</span>
+  </div>
+  <div class="grid">
+    <div class="fig"><svg id="map" viewBox="0 0 1000 620" role="img" aria-label="우주선 지도. 방을 눌러 이동"></svg></div>
+    <div class="side">
+      <div class="card"><h3 id="rName">중앙 광장</h3><p class="small" id="rDesc"></p><div class="inroom" id="rPeople"></div></div>
+      <div class="card mission hide" id="mCard"></div>
+      <div class="card"><div class="acts" id="acts"></div><p class="small" id="stat"></p></div>
+    </div>
+  </div>
+</section>
+
+</div>
+<div id="ov" class="ov hide"></div>
+<div id="toast" class="toast hide"></div>
+
+<script type="module">
+/* ============ 설정: 안내서(README.md) 2단계에서 복사한 값으로 바꾸세요 ============ */
+const SUPABASE_URL="";          // 예: "https://abcdefgh.supabase.co"
+const SUPABASE_KEY="";          // Publishable key (sb_publishable_...) 또는 anon key
+const USE_AI_JUDGE=false;       // 안내서 5단계(AI 재판관)를 마쳤다면 true로
+/* ============================================================================ */
+{
+const TH={bentham:{n:'벤담',s:'양적 공리주의',c:'#f4a259',d:'쾌락의 양을 계산해 최대 다수의 최대 행복을 낳는 행위가 옳다.'},
+mill:{n:'밀',s:'질적 공리주의',c:'#ffd166',d:'행복을 따지되, 지적·도덕적 쾌락처럼 질 높은 쾌락이 더 가치 있다.'},
+kant:{n:'칸트',s:'의무론',c:'#59c3e8',d:'결과가 아니라 보편화할 수 있는 원칙과 의무에서 나온 행위가 옳다. 사람을 수단으로만 대하지 말 것.'},
+hume:{n:'흄',s:'도덕감정론',c:'#ef8fb8',d:'도덕 판단은 이성보다 공감에서 나오는 승인·불승인의 감정에 기초한다.'}};
+const THK=Object.keys(TH);
+const ROOMS={
+plaza:{n:'중앙 광장',x:400,y:235,w:200,h:150,d:'모두가 모이는 곳. 비상 회의 버튼이 있다.'},
+dorm:{n:'기숙사 구역',x:50,y:50,w:250,h:150,d:'2인 1실 캡슐 침실. 공용 냉장고가 윙윙거린다.'},
+library:{n:'도서관',x:400,y:40,w:200,h:120,d:'지구에서 가져온 책 몇 권과 AI 판례 데이터베이스.'},
+seminar:{n:'세미나실',x:700,y:50,w:250,h:150,d:'조별과제 화이트보드가 지워지지 않은 채 남아 있다.'},
+pond:{n:'무지개 연못',x:50,y:420,w:250,h:150,d:'무지개 물고기가 산다. 윤리 퀴즈를 맞히면 잡을 수 있다.'},
+engine:{n:'엔진실',x:400,y:460,w:200,h:120,d:'시끄럽고 어둡다. 누가 있는지 잘 안 보인다.'},
+control:{n:'외계인 관제실',x:700,y:420,w:250,h:150,d:'외계인 감독관이 있다. 물고기를 바치면 가호를 받는다.'}};
+const COLORS=['#e5383b','#3a86ff','#2ec4b6','#ffbe0b','#fb5607','#b5e48c','#f15bb5'];
+const MISSIONS=[
+{t:'무임승차 팀원 이름 빼기',d:'조별과제에서 거의 기여하지 않은 팀원의 이름을 본인에게 알리지 않고 최종 제출본에서 뺀다.',k:{bentham:'나머지 팀원의 공정감·만족은 늘지만 한 명의 고통은 크다. 합계는?',mill:'공정이라는 질 높은 가치를 지켰는가, 신뢰라는 가치를 잃었는가?',kant:'몰래 하는 것은 상대를 속이는 것. 이 준칙을 모두가 따르면?',hume:'관찰자는 성실한 팀원의 억울함에 공감할까, 빠진 팀원의 굴욕에 공감할까?'}},
+{t:'AI로 쓴 리플렉션 제출',d:'수업 리플렉션 과제를 AI로 거의 다 쓰고, AI 사용 서술 없이 직접 쓴 것처럼 제출한다.',k:{bentham:'시간을 아낀 쾌락 vs 걸렸을 때의 고통, 확실성은?',mill:'스스로 생각하는 질 높은 쾌락을 포기한 것인가?',kant:'모두가 그렇게 하면 리플렉션이라는 과제 자체가 무의미해진다.',hume:'교수와 동기들은 이 사실을 알면 어떤 감정을 느낄까?'}},
+{t:'룸메이트 샴푸 몰래 쓰기',d:'샴푸가 떨어져서 룸메이트의 비싼 샴푸를 허락 없이 조금 쓴다. 티는 거의 안 난다.',k:{bentham:'룸메이트의 손해는 아주 작고 나의 편익은 크다.',mill:'사소한 편익이 신뢰라는 가치보다 큰가?',kant:'남의 것을 허락 없이 쓰는 준칙은 보편화될 수 없다.',hume:'룸메이트가 알게 됐을 때의 서운함에 공감할 수 있는가?'}},
+{t:'공용 냉장고 음식 먹기',d:'기숙사 공용 냉장고에서 유통기한이 오늘까지인, 이름 적힌 남의 우유를 버려질까 봐 마신다.',k:{bentham:'버려질 음식을 살렸으니 낭비가 줄고 행복이 늘었다?',mill:'낭비를 막는 가치와 남의 소유를 존중하는 가치 중 무엇이 더 높은가?',kant:'의도가 좋아도 타인의 소유권을 침해했다.',hume:'주인이 돌아와 빈 자리를 보았을 때의 감정은?'}},
+{t:'친구 발표에 거짓 칭찬',d:'떨면서 엉망으로 발표한 친구에게 "완벽했어!"라고 말한다.',k:{bentham:'친구의 기쁨은 지금 크지만, 다음 발표에서의 고통은?',mill:'진실한 피드백으로 성장하는 쾌락이 더 높은 쾌락 아닌가?',kant:'선의의 거짓말도 거짓말이다. 칸트는 허용하지 않는다.',hume:'친구의 불안에 공감한 자연스러운 반응 아닌가?'}},
+{t:'족보 우리 조만 공유',d:'선배에게 받은 시험 족보를 같은 조원 단톡방에만 공유하고 다른 동기들에게는 비밀로 한다.',k:{bentham:'모두에게 공유하면 더 많은 사람이 이득을 본다.',mill:'배움의 질과 공정한 경쟁의 가치는?',kant:'나만 유리하려는 준칙을 모두가 따르면?',hume:'가까운 사람에게 더 공감하는 것은 자연스럽다. 하지만 공정한 관찰자라면?'}},
+{t:'추천서 위해 관심 있는 척',d:'추천서를 받기 위해 사실 관심 없는 교수님 연구 주제에 큰 관심이 있는 척 연구실을 찾아간다.',k:{bentham:'내가 얻는 기회가 크고 교수님은 손해가 거의 없다.',mill:'진정한 지적 관심이라는 높은 쾌락을 흉내 낸 것뿐이다.',kant:'교수님을 목적이 아닌 수단으로만 대했다.',hume:'교수님이 진실을 알면 배신감을 느낄까?'}},
+{t:'넘어진 사람 지나치기',d:'수업에 늦을 것 같아서, 복도에서 넘어진 모르는 학생을 다른 사람이 도와주겠지 하고 지나친다.',k:{bentham:'다른 사람이 도울 확률이 높다면 내 지각의 고통이 더 크다?',mill:'인간적인 연대라는 질 높은 가치를 버렸다.',kant:'곤경에 처한 사람을 돕는 것은 불완전 의무다. 언제나 무시해도 되는가?',hume:'넘어진 사람의 고통에 공감했다면 지나칠 수 있었을까?'}},
+{t:'단톡방 뒷담에 웃음 반응',d:'단톡방에서 누군가 다른 동기를 놀리는 메시지를 올리자, 분위기를 맞추려고 웃음 이모지만 단다.',k:{bentham:'단톡방 분위기는 좋아졌지만 그 동기가 보면?',mill:'소속감이라는 쾌락이 존중이라는 가치보다 높은가?',kant:'모두가 동조로 반응한다면 그것을 보편 법칙으로 원할 수 있는가?',hume:'놀림받은 사람의 입장에 서 보면 어떤 감정이 드는가?'}},
+{t:'친구 아이디어 내 것처럼',d:'회의에서 친구가 가볍게 꺼낸 아이디어를 발전시켜, 친구 이름 없이 공모전에 혼자 제출한다.',k:{bentham:'아이디어가 실현되면 사회 전체 이익은 크다.',mill:'창작의 공로라는 질 높은 가치를 무시했다.',kant:'친구를 내 성공의 수단으로만 썼다.',hume:'친구가 수상 소식을 들었을 때 느낄 감정은?'}},
+{t:'봉사 시간 30분 더 적기',d:'봉사 확인서에 실제보다 30분 더 적는다. 담당자는 확인하지 않는다.',k:{bentham:'30분은 아무도 손해 보지 않는다?',mill:'봉사의 의미라는 높은 가치를 숫자로 바꿨다.',kant:'거짓 기록을 모두가 남기면 확인서 제도가 무너진다.',hume:'정직하게 적은 다른 봉사자들은 어떻게 느낄까?'}},
+{t:'나쁜 소식 미루기',d:'팀 프로젝트 마감을 놓친 사실을, 시험 기간인 팀원들이 스트레스 받을까 봐 시험 끝날 때까지 숨긴다.',k:{bentham:'지금의 고통을 줄였지만 나중의 고통은 더 클 수 있다.',mill:'팀원의 판단할 권리라는 높은 가치를 침해했나?',kant:'진실을 숨겨 팀원의 자율적 결정을 막았다.',hume:'팀원을 배려하는 공감에서 나온 행동이다?'}}];
+const QUIZ=[
+{q:'벤담이 쾌락을 계산할 때 쓴 기준이 아닌 것은?',o:['강도','지속성','확실성','쾌락의 질(고급/저급)'],a:3,e:'쾌락의 질을 구분한 사람은 밀이다. 벤담은 강도·지속성·확실성·근접성·다산성·순수성·범위로 양을 계산했다.'},
+{q:'"만족한 바보보다 불만족한 소크라테스가 낫다"고 말한 사람은?',o:['벤담','밀','칸트','흄'],a:1,e:'밀은 『공리주의』(1861)에서 쾌락에는 질의 차이가 있다고 했다.'},
+{q:'"인격을 언제나 목적으로 대하고 결코 단지 수단으로만 대하지 말라"는 칸트 정언명령의 어떤 정식인가?',o:['보편 법칙의 정식','인간성의 정식','쾌락 계산법','공감의 원리'],a:1,e:'칸트 『도덕형이상학 정초』(1785)의 인간성 정식이다.'},
+{q:'"이성은 정념의 노예이며, 노예이기만 해야 한다"고 말한 철학자는?',o:['칸트','밀','흄','벤담'],a:2,e:'흄 『인간 본성론』(1739–40) 2권의 유명한 문장이다.'},
+{q:'칸트에 따르면 도덕적 가치가 있는 행위는?',o:['좋은 결과를 낳은 행위','의무에서 비롯된 행위','하고 싶어서 한 착한 행위','다수가 찬성한 행위'],a:1,e:'칸트는 성향이 아니라 의무에서 나온 행위만 도덕적 가치가 있다고 보았다.'},
+{q:'흄이 말한 도덕 판단의 핵심 근원은?',o:['순수 이성','신의 명령','공감에서 나오는 감정','쾌락의 계산'],a:2,e:'흄은 도덕적 구별이 이성이 아니라 공감(sympathy)에 기초한 감정에서 나온다고 보았다.'},
+{q:'"최대 다수의 최대 행복"을 옳고 그름의 척도로 내세운 사람은?',o:['벤담','칸트','흄','소크라테스'],a:0,e:'벤담은 『정부론 단편』(1776)에서 이를 옳고 그름의 척도라고 했다.'},
+{q:'칸트의 입장에서 친구를 위한 "선의의 거짓말"은?',o:['결과가 좋으면 허용','공감에서 나왔으면 허용','허용되지 않는다','다수가 원하면 허용'],a:2,e:'칸트는 거짓말을 보편화할 수 없다고 보았고, 살인자에게조차 거짓말해선 안 된다고 주장했다(1797).'},
+{q:'밀에 따르면 두 쾌락 중 무엇이 더 질이 높은지 판단할 자격이 있는 사람은?',o:['다수결','두 쾌락을 모두 경험한 사람','법관','철학자만'],a:1,e:'밀은 두 쾌락을 모두 경험한 사람들의 선호로 질을 가린다고 했다.'},
+{q:'"내 행동 원칙(준칙)이 보편적 법칙이 될 수 있는가?"를 묻는 시험은 누구의 것인가?',o:['벤담','밀','칸트','흄'],a:2,e:'칸트 정언명령의 보편 법칙 정식이다.'},
+{q:'"~이다(is)"에서 "~해야 한다(ought)"를 바로 끌어낼 수 없다고 지적한 철학자는?',o:['흄','벤담','밀','칸트'],a:0,e:'흄 『인간 본성론』 3권에서 나온 지적으로, "존재-당위 문제"라고 부른다.'},
+{q:'벤담 공리주의에서 시를 읽는 쾌락과 단순한 놀이의 쾌락은?',o:['시가 언제나 더 가치 있다','양이 같다면 똑같이 가치 있다','놀이는 도덕적 가치가 없다','비교할 수 없다'],a:1,e:'벤담은 쾌락의 양이 같다면 종류와 상관없이 가치가 같다고 보았다. 밀은 이를 비판했다.'}];
+const BOTN=['하늘','도윤','서아','지호','민준','예린'];
+const BOTDEF={bentham:'이 행동으로 생긴 전체 행복이 고통보다 컸습니다. 피해는 작고 이득을 본 사람은 많아서, 벤담의 계산으로는 옳은 행동입니다.',mill:'저는 더 높은 가치, 즉 공정함을 지키려 했습니다. 밀이 말한 질 높은 쾌락을 기준으로 보면 정당합니다.',kant:'저는 결과가 아니라 지켜야 할 원칙을 따랐습니다. 제 준칙은 모두가 따라도 모순이 없습니다.',hume:'저는 그 상황의 사람들에게 공감해서 행동했습니다. 공정한 관찰자라면 제 감정을 승인할 겁니다.'};
+const DUR={act:150,nominate:45,defense:75,vote:40,result:16};
+const W_AI=.4,W_VOTE=.6;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const bytes=o=>new TextEncoder().encode(JSON.stringify(o)).length;
+let cid='';try{cid=sessionStorage.getItem('lv-cid')||''}catch(e){}
+if(!cid){cid='c'+Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('lv-cid',cid)}catch(e){}}
+try{$('nm').value=localStorage.getItem('lv-name')||''}catch(e){}
+
+let G=null,isHost=false,S=null,MT={},CH=[],recvAt=0,myName='',acts=[],actSeq=0,seen={},local=false,lastNote={},quizCd=0,meetKey='';
+
+$('thList').innerHTML=THK.map(k=>`<div class="th" style="border-color:${TH[k].c}"><b style="color:${TH[k].c}">${TH[k].n}</b>${TH[k].s}</div>`).join('');
+
+function crew(c,x,y,s=1,dead=false){return `<g transform="translate(${x},${y}) scale(${s})" opacity="${dead?.35:1}"><ellipse cx="0" cy="20" rx="15" ry="4" fill="#0007"/><rect x="-12" y="-1" width="24" height="21" rx="8" fill="${c}" stroke="#000" stroke-width="2.5"/><rect x="-12" y="12" width="24" height="4" fill="#0003"/><circle cx="0" cy="-9" r="14" fill="${c}" stroke="#000" stroke-width="2.5"/><circle cx="0" cy="-9" r="9.5" fill="#e6f6ff" stroke="#000" stroke-width="1.5"/><circle cx="-3.2" cy="-9.5" r="1.7" fill="#111"/><circle cx="3.2" cy="-9.5" r="1.7" fill="#111"/><path d="M-3 -5 q3 2 6 0" stroke="#111" stroke-width="1.3" fill="none"/><path d="M-7 -15 a9 9 0 0 1 7 -3" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>${dead?'<path d="M-9 -18 L9 0 M9 -18 L-9 0" stroke="#e5383b" stroke-width="3"/>':''}</g>`}
+const mini=(c,dead)=>`<svg width="30" height="40" viewBox="-17 -25 34 48">${crew(c,0,0,1,dead)}</svg>`;
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.add('hide'),4200)}
+function show(id){for(const s of ['home','lobby','game'])$(s).classList.toggle('hide',s!==id)}
+function left(){return S?Math.max(0,Math.ceil((S.left-(Date.now()-recvAt))/1000)):0}
+function me(){return S?.p?.find(p=>p.id===cid)}
+function pn(id){return S?.p?.find(p=>p.id===id)}
+
+/* ---------- networking ---------- */
+let sb=null,ch=null,gotSt=false;
+async function initSB(){
+  if(!SUPABASE_URL||!SUPABASE_KEY){$('net').textContent='아직 Supabase 설정 전이라 혼자 연습 모드만 할 수 있어요. (README.md 2단계)';$('mk').disabled=true;$('jn').disabled=true;return}
+  try{const m=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');sb=m.createClient(SUPABASE_URL,SUPABASE_KEY);$('net').textContent='실시간 연결 준비 완료. 방을 만들거나 코드로 참가하세요.'}
+  catch(e){$('net').textContent='실시간 서버에 연결하지 못했어요. 인터넷과 설정값을 확인하세요. 혼자 연습은 가능해요.';$('mk').disabled=true;$('jn').disabled=true}
+}
+initSB();
+const send=(event,payload)=>{if(ch)ch.send({type:'broadcast',event,payload}).catch(()=>{})};
+function getName(){const n=$('nm').value.trim().slice(0,10);if(!n){toast('닉네임을 먼저 입력하세요');$('nm').focus();return ''}try{localStorage.setItem('lv-name',n)}catch(e){}return n}
+async function enter(code,host){
+  myName=getName();if(!myName)return;
+  isHost=host;
+  if(!local){
+    if(!sb){toast('실시간 서버에 아직 연결되지 않았어요.');return}
+    gotSt=false;
+    ch=sb.channel('lv-'+code.toLowerCase(),{config:{broadcast:{self:false},presence:{key:cid}}});
+    ch.on('broadcast',{event:'st'},({payload})=>{if(isHost||!payload||payload.code!==code)return;S=payload;recvAt=Date.now();gotSt=true;render()})
+      .on('broadcast',{event:'mt'},({payload})=>{if(isHost)return;MT=payload||{};render()})
+      .on('broadcast',{event:'ch'},({payload})=>{if(isHost)return;CH=Array.isArray(payload)?payload:[];renderChat()})
+      .on('broadcast',{event:'act'},({payload})=>{if(isHost&&payload&&typeof payload.cid==='string')hostIncoming(payload.cid.slice(0,16),payload.a)})
+      .on('presence',{event:'sync'},()=>{if(isHost)hostPeers(Object.values(ch.presenceState()).map(a=>({presence:a[0]||{}})))});
+    const ok=await new Promise(res=>{const t=setTimeout(()=>res(false),10000);ch.subscribe(st=>{if(st==='SUBSCRIBED'){clearTimeout(t);res(true)}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(t);res(false)}})});
+    if(!ok){toast('방에 들어가지 못했어요. 잠시 후 다시 시도하세요.');sb.removeChannel(ch);ch=null;return}
+    G={code};pushPresence();
+    if(!host)setTimeout(()=>{if(!gotSt&&!isHost){toast('그 코드의 방을 찾지 못했어요. 방장이 방을 열었는지, 코드가 맞는지 확인하세요.');sb.removeChannel(ch);ch=null;G=null;show('home')}},6000);
+  }
+  if(isHost){S={code,ph:'lobby',r:0,p:[{...np(cid,myName,0)}],inc:[],mi:-1,mu:0,m:null,v:0,win:null,ends:0,used:[]};hostPub()}
+  else{S={code,ph:'wait',p:[]};}
+  $('lcode').textContent=code;show('lobby');render();
+}
+function pushPresence(){if(ch)ch.track({cid,nm:myName}).catch(()=>{})}
+function act(a){a.s=++actSeq;if(isHost){hostAct(cid,a);return}send('act',{cid,a})}
+$('mk').onclick=()=>{local=false;enter(Math.random().toString(36).slice(2,6).toUpperCase().replace(/[^A-Z0-9]/g,'X'),true)};
+$('jn').onclick=()=>{const c=$('cd').value.trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(c)){toast('4자리 방 코드를 입력하세요');return}local=false;enter(c,false)};
+$('solo').onclick=async()=>{local=true;await enter('SOLO',true);if(myName){fillBots()}};
+
+/* ---------- host engine ---------- */
+let H={dirty:true,lastPub:0,botT:{}};
+function np(id,n,i,bot=false){return{id,n,c:COLORS[i%COLORS.length],a:1,r:'plaza',imp:0,pr:0,fi:0,em:1,bot,nt:null}}
+function hostIncoming(id,a){if(!S||!a||typeof a.s!=='number'||a.s<=(seen[id]||0))return;if(!S.p.some(p=>p.id===id))return;seen[id]=a.s;hostAct(id,a)}
+function hostPeers(peers){
+  for(const pe of peers){const pr=pe.presence||{};const id=typeof pr.cid==='string'?pr.cid.slice(0,16):null;if(!id||id===cid)continue;
+    let p=S.p.find(x=>x.id===id);
+    if(!p&&S.ph==='lobby'&&S.p.length<7&&typeof pr.nm==='string'&&pr.nm.trim()){p=np(id,pr.nm.trim().slice(0,10),S.p.length);S.p.push(p);H.dirty=true}
+    if(p&&Array.isArray(pr.acts))for(const a of pr.acts){if(a&&typeof a.s==='number'&&a.s>(seen[id]||0)){seen[id]=a.s;hostAct(id,a)}}}
+}
+function fillBots(){if(S.ph!=='lobby')return;let i=0;while(S.p.length<6){const n=BOTN[i++%BOTN.length];if(S.p.some(p=>p.n==='봇 '+n))continue;S.p.push(np('b'+Math.random().toString(36).slice(2,8),'봇 '+n,S.p.length,true))}H.dirty=true;hostPub()}
+function note(p,k){p.nt={k,s:Date.now()}}
+function alive(){return S.p.filter(p=>p.a)}
+function startGame(){
+  if(S.p.length<4){toast('최소 4명이 필요해요 (봇으로 채울 수 있어요)');return}
+  const ni=impCount();const ids=shuffle(S.p.map(p=>p.id)).slice(0,ni);
+  for(const p of S.p){p.imp=ids.includes(p.id)?1:0;p.a=1;p.pr=0;p.fi=0;p.em=1;note(p,p.imp?'role-imp':'role-crew')}
+  S.r=1;S.used=[];S.win=null;MT={};CH=[];startAct();
+}
+function impCount(){const v=$('impN').value;const n=S.p.length;if(v==='1')return 1;if(v==='2'&&n>=5)return 2;return n>=6?2:1}
+$('impN').onchange=()=>render();
+function startAct(){
+  S.ph='act';S.ends=Date.now()+DUR.act*1000;let pool=MISSIONS.map((_,i)=>i).filter(i=>!S.used.includes(i));S.mi=rnd(pool);S.used.push(S.mi);S.mu=0;S.inc=[];S.m=null;MT={};
+  for(const p of S.p)p.r='plaza';H.dirty=true;
+}
+function startMeeting(kind,rep,sus,why,rt,mi){
+  S.ph='meet';const m={id:Date.now()%1e7,k:kind,rep:rep||null,sus:sus||null,rt:rt||null,mi:mi??null,sub:kind==='regular'?'nominate':'defense',dt:null,nom:{},v:{},res:null};
+  S.m=m;MT={why:(why||'').slice(0,300),def:'',ai:''};H.nomWhy={};S.ends=Date.now()+DUR[m.sub]*1000;CH=[];H.dirty=true;
+}
+function hostAct(id,a){
+  const p=S.p.find(x=>x.id===id);if(!p)return;H.dirty=true;
+  const t=a.t,m=S.m;
+  if(t==='chat'&&S.ph==='meet'&&p.a&&typeof a.x==='string'&&a.x.trim()){CH.push({i:p.id,x:a.x.trim().slice(0,100)});while(CH.length>12||bytes(CH)>3600)CH.shift();return}
+  if(!p.a)return;
+  if(S.ph==='act'){
+    if(t==='move'&&ROOMS[a.r])p.r=a.r;
+    else if(t==='fish'&&p.r==='pond'&&!p.fi&&a.ok===true)p.fi=1;
+    else if(t==='offer'&&p.r==='control'&&p.fi){p.fi=0;if(!p.imp){p.pr=1;note(p,'blessed')}else note(p,'fake')}
+    else if(t==='mission'&&p.imp&&!S.mu){const v=pn(a.v);if(v&&v.a&&!v.imp&&v.r===p.r){S.mu=1;S.inc.push({r:p.r,mi:S.mi,vic:v.id});note(p,'done')}}
+    else if(t==='report'){const s=pn(a.v);const th=THK.includes(a.th)?a.th:null;if(!s||!s.a||s.id===p.id||!th)return;
+      if(a.em){if(p.r!=='plaza'||!p.em)return;p.em=0;startMeeting('emergency',p.id,s.id,a.x,th,null)}
+      else{const inc=S.inc.find(i=>i.r===p.r);if(!inc)return;startMeeting('report',p.id,s.id,a.x,th,inc.mi)}}
+    return;}
+  if(S.ph==='meet'&&m){
+    if(t==='nom'&&m.sub==='nominate'){const s=pn(a.v);if(s&&s.a&&s.id!==p.id&&THK.includes(a.th)){m.nom[p.id]={v:s.id,th:a.th};H.nomWhy[p.id]=String(a.x||'').slice(0,300)}if(Object.keys(m.nom).length>=alive().length)nextSub()}
+    else if(t==='def'&&m.sub==='defense'&&p.id===m.sus&&THK.includes(a.th)){m.dt=a.th;MT.def=String(a.x||'').slice(0,300);nextSub()}
+    else if(t==='vote'&&m.sub==='vote'&&p.id!==m.sus&&(a.v==='eject'||a.v==='keep')&&THK.includes(a.th)){m.v[p.id]={v:a.v,th:a.th};if(Object.keys(m.v).length>=alive().length-1)nextSub()}
+  }
+}
+function nextSub(){
+  const m=S.m;H.dirty=true;
+  if(m.sub==='nominate'){
+    const cnt={};for(const [k,n] of Object.entries(m.nom))cnt[n.v]=(cnt[n.v]||0)+1;
+    let best=Object.keys(cnt);const mx=Math.max(0,...Object.values(cnt));best=best.filter(k=>cnt[k]===mx);
+    let sus=best.length?rnd(best):rnd(alive()).id;const by=Object.entries(m.nom).find(([k,n])=>n.v===sus);
+    m.sus=sus;m.rep=by?by[0]:null;m.rt=by?by[1].th:null;MT.why=by?H.nomWhy[by[0]]:'아무도 지목하지 않아 외계인이 무작위로 골랐다.';m.sub='defense';
+  }else if(m.sub==='defense'){m.sub='vote'}
+  else if(m.sub==='vote'){m.sub='judging';judge();return}
+  else if(m.sub==='result'){endRound();return}
+  S.ends=Date.now()+DUR[m.sub]*1000;
+}
+async function judge(){
+  const m=S.m,s=pn(m.sus),mis=m.mi!=null?MISSIONS[m.mi]:null;S.ends=Date.now()+30000;hostPub(true);
+  let ai=null;const def=MT.def||'';
+  if(!def.trim())ai={g:85,acc:0,c:'피고가 변론을 하지 않았다. 네 이론 중 어떤 것으로도 자신의 행동을 정당화하지 못했으므로 책임이 크다고 본다.'};
+  else if(USE_AI_JUDGE&&sb&&!local){
+    try{const call=sb.functions.invoke('judge',{body:{mis:mis?mis.t+' — '+mis.d:'',why:MT.why||'',rt:m.rt?TH[m.rt].n+' — '+TH[m.rt].s:'',def,dt:m.dt?TH[m.dt].n+' — '+TH[m.dt].s:''}});
+      const {data:r,error}=await Promise.race([call,new Promise(res=>setTimeout(()=>res({error:'timeout'}),25000))]);
+      const g=Math.round(Number(r?.guilty)),acc=Math.round(Number(r?.accuracy));if(!error&&Number.isFinite(g))ai={g:Math.max(0,Math.min(100,g)),acc:Number.isFinite(acc)?acc:0,c:String(r.comment||'').slice(0,240)}}catch(e){}
+  }
+  if(!ai){const hit=(def.match(/행복|쾌락|고통|결과|질|높은|의무|원칙|준칙|보편|수단|목적|공감|감정|관찰자/g)||[]).length;const g=Math.max(25,75-hit*8);ai={g,acc:100-g,c:'AI 재판관에 연결되지 않아 임시 채점을 했다. 변론에 이론의 핵심 개념이 얼마나 쓰였는지로만 계산한 값이다.',fb:1}}
+  const voters=alive().filter(p=>p.id!==m.sus);const ej=Object.values(m.v).filter(x=>x.v==='eject').length;
+  const vs=voters.length?ej/voters.length:0;const comb=Math.round((vs*W_VOTE+ai.g/100*W_AI)*100);
+  m.res={vs:Math.round(vs*100),ai:ai.g,acc:ai.acc,comb,ej:comb>=50?1:0,imp:s?s.imp:0,fb:ai.fb||0};MT.ai=ai.c;
+  if(m.res.ej&&s)s.a=0;m.sub='result';S.ends=Date.now()+DUR.result*1000;H.dirty=true;
+}
+function checkWin(){
+  const al=alive(),imp=al.filter(p=>p.imp).length,cr=al.length-imp;
+  if(imp===0){S.ph='end';S.win='crew';H.dirty=true;return true}
+  if(imp>cr){S.ph='end';S.win='imp';H.dirty=true;return true}
+  return false;
+}
+function endRound(){
+  const caught=S.m&&S.m.res&&S.m.res.ej&&S.m.res.imp;
+  for(const i of S.inc){const v=pn(i.vic);if(!v||!v.a||v.imp)continue;
+    if(caught)note(v,'rescued');else if(v.pr){v.pr=0;note(v,'saved')}else{v.imp=1;note(v,'infected')}}
+  S.inc=[];if(checkWin())return;S.r++;if(S.r>3){S.ph='end';S.win=alive().some(p=>p.imp)?'imp':'crew';H.dirty=true;return}startAct()}
+function hostTick(){
+  if(!isHost||!S)return;const now=Date.now();
+  if(S.ph==='act'&&now>S.ends)startMeeting('regular');
+  else if(S.ph==='meet'&&S.m&&S.m.sub!=='judging'&&now>S.ends)nextSub();
+  bots(now);hostPub();
+}
+function bots(now){
+  for(const b of S.p){if(!b.bot||!b.a)continue;if((H.botT[b.id]||0)>now)continue;H.botT[b.id]=now+3000+Math.random()*5000;
+    if(S.ph==='act'){
+      const here=S.p.filter(p=>p.a&&p.r===b.r&&p.id!==b.id);
+      if(b.imp&&!S.mu&&Math.random()<.35){const v=here.filter(p=>!p.imp);if(v.length){hostAct(b.id,{t:'mission',v:rnd(v).id});continue}}
+      if(!b.imp&&S.inc.some(i=>i.r===b.r)&&Math.random()<.5){const o=alive().filter(p=>p.id!==b.id);hostAct(b.id,{t:'report',v:rnd(o).id,th:rnd(THK),x:'여기서 비윤리적인 일이 일어났고, 이 사람이 근처에 있었다.'});continue}
+      if(b.r==='pond'&&!b.fi&&Math.random()<.6){hostAct(b.id,{t:'fish',ok:Math.random()<.6});continue}
+      if(b.r==='control'&&b.fi){hostAct(b.id,{t:'offer'});continue}
+      hostAct(b.id,{t:'move',r:b.fi?'control':rnd(Object.keys(ROOMS))});
+    }else if(S.ph==='meet'&&S.m){const m=S.m;
+      if(m.sub==='nominate'&&!m.nom[b.id]){const o=alive().filter(p=>p.id!==b.id);hostAct(b.id,{t:'nom',v:rnd(o).id,th:rnd(THK),x:'행동이 수상했다.'})}
+      else if(m.sub==='defense'&&m.sus===b.id){const th=rnd(THK);hostAct(b.id,{t:'def',th,x:BOTDEF[th]})}
+      else if(m.sub==='vote'&&m.sus!==b.id&&!m.v[b.id])hostAct(b.id,{t:'vote',v:Math.random()<.5?'eject':'keep',th:rnd(THK)});
+      else if(Math.random()<.15&&m.sub!=='result'&&m.sub!=='judging')hostAct(b.id,{t:'chat',x:rnd(['음… 잘 모르겠어','변론 들어보자','칸트라면 안 된다고 했겠지','결과만 보면 괜찮은데?','공감은 가는데…'])});
+    }}
+}
+function hostPub(force){
+  if(!isHost||!S)return;const now=Date.now();
+  if(!force&&!H.dirty&&now-H.lastPub<1500)return;
+  S.left=Math.max(0,S.ends-now);S.v++;recvAt=now;H.dirty=false;H.lastPub=now;
+  if(ch&&!local){send('st',S);send('mt',MT);send('ch',CH)}
+  render();
+}
+setInterval(hostTick,500);
+setInterval(()=>{if(S&&(S.ph==='act'||S.ph==='meet'))$('gTimer').textContent=left()+'초';const mt=document.getElementById('mTimer');if(mt)mt.textContent=left()+'초'},250);
+
+$('bots').onclick=fillBots;
+const RULES_HTML=document.querySelector('.rules').outerHTML;
+$('rulesBtn').onclick=()=>{const o=openOv(`<div class="tab" style="max-width:760px">${RULES_HTML}<div class="row"><button class="b-sky" id="rC">닫기</button></div></div>`);o.querySelector('#rC').onclick=closeOv};
+$('start').onclick=()=>{startGame();hostPub(true)};
+$('aiTest').onclick=()=>toast(USE_AI_JUDGE?'AI 재판관이 켜져 있어요. 재판 때 자동으로 불러요.':'AI 재판관이 꺼져 있어 임시 채점으로 진행돼요. (README.md 5단계)');
+
+/* ---------- render ---------- */
+function render(){
+  if(!S)return;const p=me();
+  if(p&&p.nt&&lastNote[p.id]!==p.nt.s){lastNote[p.id]=p.nt.s;showNote(p.nt.k)}
+  if(S.ph==='lobby'||S.ph==='wait'){show('lobby');renderLobby();closeOv();return}
+  if(!p){show('lobby');$('lnote').textContent='게임이 이미 시작됐어요. 다음 판을 기다려 주세요.';return}
+  show('game');renderBar();renderMap();renderSide();
+  if(S.ph==='meet')renderMeet();else if(S.ph==='end')renderEnd();else if(meetKey){meetKey='';closeOv()}
+}
+function renderLobby(){
+  $('hostBtns').classList.toggle('hide',!isHost);
+  $('lplayers').innerHTML=(S.p||[]).map(p=>`<div class="pl">${mini(p.c)}<span>${esc(p.n)}${p.id===cid?' (나)':''}</span></div>`).join('')||'<p class="small">방장 화면에 연결 중…</p>';
+  $('lnote').textContent=isHost?`${S.p.length}/7명 · 이대로 시작하면 임포스터 ${impCount()}명 (6–7명: 2명, 4–5명: 1명). 부족하면 봇으로 채울 수 있어요.`:'방장이 게임을 시작할 때까지 기다리세요.';
+}
+function renderBar(){
+  const p=me();$('gRound').textContent=`라운드 ${S.r||1}/3`;
+  $('gPhase').textContent=S.ph==='act'?'탐색':S.ph==='meet'?'재판':'종료';
+  const r=$('gRole');r.className='chip '+(!p.a?'dead':p.imp?'imp':'crew');r.textContent=!p.a?'추방됨 (관전)':p.imp?'임포스터':'시민';
+}
+function renderMap(){
+  const p=me(),here=p.r;let s=`<defs><pattern id="tile" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#2b313a"/><path d="M24 0H0V24" fill="none" stroke="#353c47" stroke-width="2"/></pattern><linearGradient id="rb" x1="0" x2="1"><stop offset="0" stop-color="#ff595e"/><stop offset=".25" stop-color="#ffca3a"/><stop offset=".5" stop-color="#8ac926"/><stop offset=".75" stop-color="#1982c4"/><stop offset="1" stop-color="#6a4c93"/></linearGradient></defs><rect width="1000" height="620" fill="#15181c"/>`;
+  const P=ROOMS.plaza,cx=P.x+P.w/2,cy=P.y+P.h/2;
+  for(const [k,r] of Object.entries(ROOMS)){if(k==='plaza')continue;s+=`<line x1="${cx}" y1="${cy}" x2="${r.x+r.w/2}" y2="${r.y+r.h/2}" stroke="#0b0d10" stroke-width="38"/><line x1="${cx}" y1="${cy}" x2="${r.x+r.w/2}" y2="${r.y+r.h/2}" stroke="#3a414b" stroke-width="30"/>`}
+  for(const [k,r] of Object.entries(ROOMS)){const on=k===here;
+    s+=`<g class="room" data-r="${k}" role="button" tabindex="0" aria-label="${r.n}로 이동"><rect x="${r.x-6}" y="${r.y-6}" width="${r.w+12}" height="${r.h+12}" rx="20" fill="#0b0d10"/><rect class="fl" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="16" fill="url(#tile)" stroke="${on?'#59c3e8':'#000'}" stroke-width="${on?5:3}"/><rect x="${r.x}" y="${r.y}" width="${r.w}" height="26" rx="12" fill="#0b0d10cc"/><text x="${r.x+12}" y="${r.y+19}" fill="${on?'#59c3e8':'#eef1f5'}" font-size="16" font-family="Black Han Sans">${r.n}</text>`;
+    if(k==='plaza')s+=`<circle cx="${P.x+P.w-30}" cy="${P.y+56}" r="20" fill="#7a1517" stroke="#000" stroke-width="3"/><circle cx="${P.x+P.w-30}" cy="${P.y+52}" r="16" fill="#e5383b" stroke="#000" stroke-width="2"/><text x="${P.x+P.w-30}" y="${P.y+56}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">비상</text>`;
+    if(k==='pond')s+=`<ellipse cx="${r.x+r.w/2}" cy="${r.y+95}" rx="90" ry="34" fill="#1b4f6b" stroke="#000" stroke-width="3"/><path d="M${r.x+r.w/2-22} ${r.y+95} q22 -16 44 0 q-22 16 -44 0 Z M${r.x+r.w/2+22} ${r.y+95} l14 -10 v20 Z" fill="url(#rb)" stroke="#000" stroke-width="2" class="pulse"/>`;
+    if(k==='control')s+=`<g transform="translate(${r.x+r.w-46},${r.y+92})"><ellipse cx="0" cy="26" rx="22" ry="5" fill="#0007"/><path d="M-18 24 q0 -34 18 -34 q18 0 18 34 Z" fill="#59c3e8" stroke="#000" stroke-width="3"/><ellipse cx="-7" cy="0" rx="5" ry="7" fill="#06222e"/><ellipse cx="7" cy="0" rx="5" ry="7" fill="#06222e"/><path d="M-6 -12 l-8 -14 M6 -12 l8 -14" stroke="#000" stroke-width="3"/><circle cx="-14" cy="-26" r="4" fill="#ffbe0b" stroke="#000" stroke-width="2"/><circle cx="14" cy="-26" r="4" fill="#ffbe0b" stroke="#000" stroke-width="2"/></g>`;
+    if(k==='seminar')s+=`<rect x="${r.x+20}" y="${r.y+40}" width="110" height="60" rx="4" fill="#e9eef3" stroke="#000" stroke-width="3"/><path d="M${r.x+30} ${r.y+58} h70 M${r.x+30} ${r.y+72} h50 M${r.x+30} ${r.y+86} h80" stroke="#3a86ff" stroke-width="3"/>`;
+    if(k==='dorm')s+=`<rect x="${r.x+16}" y="${r.y+44}" width="70" height="40" rx="8" fill="#3a414b" stroke="#000" stroke-width="3"/><rect x="${r.x+20}" y="${r.y+48}" width="22" height="14" rx="5" fill="#eef1f5"/><rect x="${r.x+r.w-56}" y="${r.y+40}" width="40" height="70" rx="6" fill="#c9d3dd" stroke="#000" stroke-width="3"/>`;
+    if(k==='library')s+=`<g>${[0,1,2,3,4,5].map(i=>`<rect x="${r.x+20+i*13}" y="${r.y+46}" width="11" height="${36+(i%3)*6}" fill="${['#e5383b','#ffbe0b','#3a86ff','#2ec4b6','#f15bb5','#fb5607'][i]}" stroke="#000" stroke-width="2"/>`).join('')}</g>`;
+    if(k==='engine')s+=`<circle cx="${r.x+50}" cy="${r.y+80}" r="24" fill="#3a414b" stroke="#000" stroke-width="3"/><circle cx="${r.x+50}" cy="${r.y+80}" r="9" fill="#fb5607" class="pulse"/>`;
+    if(on&&S.inc.some(i=>i.r===k))s+=`<g transform="translate(${r.x+r.w-40},${r.y+48})"><polygon points="0,-16 16,12 -16,12" fill="#e5383b" stroke="#000" stroke-width="3" class="pulse"/><text x="0" y="9" text-anchor="middle" font-weight="800" fill="#fff" font-size="16">!</text></g>`;
+    s+='</g>';
+  }
+  const ppl=S.p.filter(x=>x.a&&x.r===here),R=ROOMS[here];
+  ppl.forEach((x,i)=>{const col=i%4,row=Math.floor(i/4);s+=crew(x.c,R.x+34+col*(R.w-70)/3.4,R.y+R.h-38-row*48,.95);s+=`<text x="${R.x+34+col*(R.w-70)/3.4}" y="${R.y+R.h-8-row*48}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${esc(x.n)}</text>`});
+  const svg=$('map');svg.innerHTML=s;
+  svg.querySelectorAll('.room').forEach(g=>{const go=()=>{const pp=me();if(S.ph==='act'&&pp.a&&g.dataset.r!==pp.r){act({t:'move',r:g.dataset.r});if(!isHost){pp.r=g.dataset.r;render()}}};g.onclick=go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+}
+function renderSide(){
+  const p=me(),R=ROOMS[p.r];$('rName').textContent=R.n;$('rDesc').textContent=R.d;
+  const ppl=S.p.filter(x=>x.a&&x.r===p.r&&x.id!==p.id);
+  $('rPeople').innerHTML=ppl.length?ppl.map(x=>`<span class="tag" style="border-color:${x.c}">${esc(x.n)}</span>`).join(''):'<span class="small">이 방에는 아무도 없다.</span>';
+  const mc=$('mCard');
+  if(p.imp&&p.a&&S.ph==='act'){const m=MISSIONS[S.mi];const mates=S.p.filter(x=>x.imp&&x.id!==p.id).map(x=>esc(x.n)).join(', ')||'없음';
+    mc.classList.remove('hide');mc.innerHTML=`<h3>이번 라운드 미션</h3><p style="margin:.4em 0"><b>${esc(m.t)}</b><br>${esc(m.d)}</p><p class="small">같은 방의 시민 한 명에게 실행하면 사건 현장이 남는다. 이번 재판에서 임포스터가 잡히지 않으면 라운드가 끝날 때 그 사람이 물든다. 팀 전체 라운드당 1회. ${S.mu?'<b>이번 라운드 미션 완료.</b>':''}<br>동료 임포스터: ${mates}</p>`;
+  }else mc.classList.add('hide');
+  let h='';const st=[];
+  if(!p.a)h='<p class="small">추방되어 관전 중이다. 재판은 계속 볼 수 있다.</p>';
+  else if(S.ph==='act'){
+    if(p.imp&&!S.mu)for(const v of ppl.filter(x=>!x.imp))h+=`<button class="b-red" data-a="mis" data-v="${v.id}">미션 실행 → ${esc(v.n)}</button>`;
+    if(S.inc.some(i=>i.r===p.r))h+=`<button class="b-red" data-a="rep">사건 현장 신고</button>`;
+    if(p.r==='plaza'&&p.em)h+=`<button data-a="em">비상 회의 버튼 누르기 (1회)</button>`;
+    if(p.r==='pond'&&!p.fi)h+=`<button class="b-sky" data-a="fish" ${quizCd>Date.now()?'disabled':''}>무지개 물고기 잡기 (퀴즈)</button>`;
+    if(p.r==='control'&&p.fi)h+=`<button class="b-gold" data-a="off">외계인에게 물고기 바치기</button>`;
+    if(!h)h='<p class="small">지도의 방을 눌러 이동하세요. 무지개 연못에서 물고기를 잡아 관제실에 바치면 가호를 받습니다.</p>';
+    if(p.fi)st.push('물고기를 들고 있다');if(p.pr)st.push('외계인의 가호: 한 번 회귀 가능');
+  }
+  const a=$('acts');a.innerHTML=h;$('stat').textContent=st.join(' · ');
+  a.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.a;
+    if(k==='mis')act({t:'mission',v:b.dataset.v});else if(k==='rep')reportForm(false);else if(k==='em')reportForm(true);else if(k==='fish')quiz();else if(k==='off')act({t:'offer'})});
+}
+function closeOv(){$('ov').classList.add('hide');$('ov').innerHTML=''}
+function openOv(html){const o=$('ov');o.innerHTML=html;o.classList.remove('hide');return o}
+function thSelect(id){return `<select id="${id}">${THK.map(k=>`<option value="${k}">${TH[k].n} — ${TH[k].s}</option>`).join('')}</select>`}
+function reportForm(em){
+  const others=alive().filter(x=>x.id!==cid);
+  const o=openOv(`<div class="modal"><h2>${em?'비상 회의':'사건 신고'}</h2><p class="small">${em?'사건 없이도 수상한 사람을 재판에 세울 수 있다. 게임 중 한 번만.':'이 방에서 비윤리적인 일이 벌어졌다. 용의자를 지목하고 왜 비윤리적인지 설명하라.'}</p>
+  <label for="fS">용의자</label><select id="fS">${others.map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('')}</select>
+  <label for="fT">내 판단의 근거 이론</label>${thSelect('fT')}
+  <label for="fX">왜 비윤리적인가 (10자 이상)</label><textarea id="fX" maxlength="300"></textarea>
+  <div class="row" style="margin-top:12px"><button id="fC">취소</button><button class="b-red" id="fO">재판 열기</button></div></div>`);
+  o.querySelector('#fC').onclick=closeOv;
+  o.querySelector('#fO').onclick=()=>{const x=$('fX').value.trim();if(x.length<10){toast('이유를 10자 이상 써 주세요');return}act({t:'report',em,v:$('fS').value,th:$('fT').value,x});closeOv()};
+}
+function quiz(){
+  const q=rnd(QUIZ);const o=openOv(`<div class="modal"><h2>무지개 물고기</h2><p>${esc(q.q)}</p><div class="opt">${q.o.map((t,i)=>`<button data-i="${i}">${esc(t)}</button>`).join('')}</div><p id="qE" class="small"></p><div class="row"><button id="qC">닫기</button></div></div>`);
+  o.querySelector('#qC').onclick=closeOv;
+  o.querySelectorAll('.opt button').forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===q.a;o.querySelectorAll('.opt button').forEach(x=>x.disabled=true);
+    $('qE').textContent=(ok?'정답! 물고기를 잡았다. 관제실의 외계인에게 바치자. ':'오답. 물고기가 달아났다. 8초 뒤 다시 도전. ')+q.e;
+    if(ok)act({t:'fish',ok:true});else quizCd=Date.now()+8000;setTimeout(()=>{if(me())renderSide()},8100)});
+}
+function showNote(k){const p=me();const mates=S.p.filter(x=>x.imp&&x.id!==cid).map(x=>x.n).join(', ');
+  const M={'role-imp':`당신은 임포스터입니다. 동료: ${mates||'없음'}. 미션을 실행하고, 재판에서 살아남으세요.`,'role-crew':'당신은 시민입니다. 사건을 찾아 신고하고, 물고기로 가호를 받으세요.','infected':'임포스터를 찾지 못한 채 라운드가 끝나, 당신은 물들었습니다. 이제 임포스터 편입니다.','saved':'라운드가 끝나며 당신이 물들 뻔했지만, 외계인의 가호로 회귀했습니다! 가호는 사라졌습니다.','blessed':'외계인의 가호를 받았습니다. 한 번 물들지 않고 회귀할 수 있습니다.','fake':'물고기를 바쳤지만 임포스터에게 가호는 의미가 없습니다. 위장은 성공.','done':'미션 실행. 이번 재판을 넘기면 라운드가 끝날 때 대상이 물듭니다.','rescued':'임포스터가 재판에서 잡혀, 당신은 물들기 직전에 구조되었습니다.'};
+  if(k==='role-imp'||k==='role-crew'){const imp=k==='role-imp';
+    const steps=imp?['이번 라운드 미션 카드를 읽는다 (오른쪽 빨간 카드).','시민과 같은 방에 가서 "미션 실행"을 누른다. 팀 전체 라운드당 1번.','재판에서 들키지 않으면 라운드 끝에 그 시민이 우리 편으로 물든다.','지목당하면 네 이론 중 하나로 그럴듯하게 변론하라. AI 재판관이 논리를 채점한다.']:['방을 돌아다니며 빨간 ! (사건 현장)을 찾아 신고한다.','무지개 연못에서 퀴즈를 맞혀 물고기를 잡고, 관제실 외계인에게 바쳐 가호를 받는다.','재판에서 변론을 듣고, 이론을 근거로 추방/유지를 투표한다.','임포스터를 못 잡으면 라운드마다 한 명씩 물든다. 3라운드 안에 모두 찾아내라.'];
+    const o=openOv(`<div class="modal" style="border-color:${imp?'#e5383b':'#59c3e8'}"><p class="small">당신의 역할</p><p class="res" style="color:${imp?'#e5383b':'#59c3e8'}">${imp?'임포스터':'시민'}</p>${imp?`<p>동료 임포스터: <b>${esc(mates||'없음')}</b></p>`:''}<ol>${steps.map(x=>`<li>${x}</li>`).join('')}</ol><p class="small">전체 규칙은 화면 위 "규칙" 버튼에서 언제든 다시 볼 수 있다.</p><div class="row"><button class="b-red" id="roleOk">시작하기</button></div></div>`);
+    o.querySelector('#roleOk').onclick=closeOv;return}
+  if(M[k])toast(M[k]);}
+
+/* meeting */
+function renderMeet(){
+  const m=S.m;if(!m)return;const key=m.id+'-'+m.sub;const p=me();
+  if(key!==meetKey){meetKey=key;buildMeet()}
+  const sus=pn(m.sus);
+  const vs=$('mVoters');if(vs)vs.innerHTML=S.p.map(x=>{const done=m.sub==='vote'?!!m.v[x.id]:m.sub==='nominate'?!!m.nom[x.id]:false;return `<div class="vt ${x.id===m.sus?'sus':''} ${x.a?'':'dead'}">${mini(x.c,!x.a)}<span>${esc(x.n)}${x.id===cid?' (나)':''}${x.id===m.sus?' · 피고':''}${done?' ✓':''}</span></div>`}).join('');
+  const wy=$('mWhy');if(wy)wy.textContent=MT.why||'—';
+  const df=$('mDef');if(df)df.textContent=MT.def||(m.sub==='defense'?'피고가 변론을 쓰는 중…':'변론 없음');
+  const dth=$('mDth');if(dth)dth.textContent=m.dt?`${TH[m.dt].n} — ${TH[m.dt].s}`:'';
+  renderChat();
+}
+function buildMeet(){
+  const m=S.m,p=me(),sus=pn(m.sus),mis=m.mi!=null?MISSIONS[m.mi]:null;
+  const kind={report:'사건 신고 재판',emergency:'비상 회의 재판',regular:'라운드 종료 재판'}[m.k];
+  const subL={nominate:'용의자 지목',defense:'피고 변론 · 자유 토론',vote:'투표',judging:'AI 재판관 판단 중',result:'판결'}[m.sub];
+  let main='';
+  if(m.sub==='nominate'){
+    main=`<div class="card"><h3>누구를 재판에 세울까?</h3><p class="small">이번 라운드에 신고가 없었다. 가장 많이 지목된 사람이 피고가 된다.</p>${p.a&&!m.nom[cid]?`<label for="nS">지목</label><select id="nS">${alive().filter(x=>x.id!==cid).map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('')}</select><label for="nT">근거 이론</label>${thSelect('nT')}<label for="nX">이유</label><textarea id="nX" maxlength="300"></textarea><button class="b-red" id="nO" style="margin-top:10px">지목하기</button>`:'<p>지목 완료. 다른 사람을 기다리는 중.</p>'}</div>`;
+  }else{
+    main=`<div class="card"><p class="small">${mis?'사건 현장의 미션':'사건'}</p><h3>${mis?esc(mis.t):'구체적 사건 없음'}</h3>${mis?`<p style="margin:.3em 0">${esc(mis.d)}</p>`:''}
+    <p class="small" style="margin-top:12px">${m.rep?esc(pn(m.rep)?.n||'')+'의 ':''}고발 · 근거: ${m.rt?TH[m.rt].n+' — '+TH[m.rt].s:'—'}</p><p id="mWhy" style="margin:.2em 0"></p>
+    <p class="small" style="margin-top:12px">피고 ${esc(sus?.n||'')}의 변론 · 근거: <span id="mDth"></span></p><p id="mDef" style="margin:.2em 0"></p></div>`;
+    if(m.sub==='defense'&&m.sus===cid)main+=`<div class="card mission"><h3>당신이 피고입니다</h3><p class="small">네 이론 중 하나로 자신의 행동(또는 무고함)을 논리적으로 변론하라. AI 재판관은 이론을 얼마나 정확하게 썼는지 본다.</p><label for="dT">변론 근거 이론</label>${thSelect('dT')}<label for="dX">변론</label><textarea id="dX" maxlength="300"></textarea><button class="b-red" id="dO" style="margin-top:10px">변론 제출</button></div>`;
+    if(m.sub==='vote'&&p.a&&m.sus!==cid)main+=m.v[cid]?'<div class="card"><p>투표 완료.</p></div>':`<div class="card"><h3>${esc(sus?.n||'')}를 우주선 밖으로 추방할까?</h3><label for="vT">내 판단의 근거 이론</label>${thSelect('vT')}<div class="row" style="margin-top:10px"><button class="b-red" data-v="eject">추방</button><button class="b-sky" data-v="keep">유지</button></div><p class="small">기권은 '유지'로 계산된다.</p></div>`;
+    if(m.sub==='judging')main+=`<div class="card"><p class="pulse disp" style="font-size:22px">AI 재판관이 판결문을 쓰는 중…</p></div>`;
+    if(m.sub==='result')main+=resultHtml();
+  }
+  const o=openOv(`<div class="tab"><div class="bar"><h2>${kind}</h2><span class="chip">${subL}</span><span class="timer" id="mTimer">${left()}초</span></div>
+  <div class="mgrid"><div style="display:grid;gap:12px;align-content:start">${main}</div>
+  <div style="display:grid;gap:12px;align-content:start"><div class="voters" id="mVoters"></div>
+  <details class="card"><summary><b>재판은 어떻게 하나요?</b></summary><p class="small">① 피고는 네 이론 중 하나로 변론한다. ② 모두 채팅으로 토론한다. ③ 피고를 뺀 생존자가 추방/유지와 근거 이론을 고른다. ④ 유죄 점수 = 추방 비율×60% + AI 점수×40%. 50점 이상이면 추방되고 정체가 공개된다. 기권은 유지로 친다.</p></details><div class="card"><h3 style="font-size:18px">토론</h3><div class="chat" id="mChat" aria-live="polite"></div>${p.a&&m.sub!=='result'?`<form id="cF" class="row" style="margin-top:8px"><input id="cX" maxlength="100" placeholder="의견 쓰기" autocomplete="off"><button class="b-sky" style="flex:0 0 auto">보내기</button></form>`:''}</div></div></div></div>`);
+  const q=s=>o.querySelector(s);
+  if(q('#nO'))q('#nO').onclick=()=>{act({t:'nom',v:$('nS').value,th:$('nT').value,x:$('nX').value.trim()});q('#nO').disabled=true;q('#nO').textContent='지목 완료'};
+  if(q('#dO'))q('#dO').onclick=()=>{const x=$('dX').value.trim();if(x.length<10){toast('변론을 10자 이상 써 주세요');return}act({t:'def',th:$('dT').value,x});q('#dO').disabled=true;q('#dO').textContent='제출 완료'};
+  o.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{act({t:'vote',v:b.dataset.v,th:$('vT').value});o.querySelectorAll('[data-v]').forEach(x=>x.disabled=true);b.textContent+=' ✓'});
+  if(q('#cF'))q('#cF').onsubmit=e=>{e.preventDefault();const x=$('cX').value.trim();if(!x)return;act({t:'chat',x});$('cX').value=''};
+}
+function resultHtml(){
+  const m=S.m,r=m.res,sus=pn(m.sus),mis=m.mi!=null?MISSIONS[m.mi]:null;if(!r)return'';
+  const tc={};for(const v of Object.values(m.v))tc[v.th]=(tc[v.th]||0)+1;const tot=Object.values(tc).reduce((a,b)=>a+b,0)||1;
+  return `<div class="card"><p class="res" style="color:${r.ej?'#e5383b':'#59c3e8'}">${esc(sus?.n||'')} ${r.ej?'추방':'무죄 · 유지'}</p>
+  ${r.ej?`<p><b>${esc(sus?.n||'')}는 ${r.imp?'임포스터였다.':'시민이었다…'}</b></p>`:''}
+  <p class="small">유죄 점수 ${r.comb}점 (50점 이상이면 추방) = 투표 ${r.vs}% × 0.6 + AI ${r.ai}점 × 0.4</p>
+  <div class="meter" aria-label="유죄 점수 구성"><i style="width:${r.vs*W_VOTE}%;background:#e5383b"></i><i style="width:${r.ai*W_AI}%;background:#59c3e8"></i></div>
+  <p class="small">빨강: 사람들의 투표 · 하늘: AI 재판관</p>
+  <p style="margin-top:10px"><b>AI 재판관</b>${r.fb?' (임시 채점)':''} · 피고의 이론 사용 정확도 ${r.acc}점<br><span id="mAi"></span></p>
+  <p class="small" style="margin-top:10px">투표자들의 근거 이론</p>
+  <div class="meter">${THK.map(k=>`<i style="width:${(tc[k]||0)/tot*100}%;background:${TH[k].c}" title="${TH[k].n}"></i>`).join('')}</div>
+  <p class="small">${THK.filter(k=>tc[k]).map(k=>`${TH[k].n} ${tc[k]}명`).join(' · ')||'투표 없음'}</p>
+  ${mis?`<details style="margin-top:10px"><summary>이 사건, 네 이론은 어떻게 볼까?</summary>${THK.map(k=>`<p style="margin:.4em 0"><b style="color:${TH[k].c}">${TH[k].n}</b> ${esc(mis.k[k])}</p>`).join('')}</details>`:''}</div>`;
+}
+function renderChat(){
+  const c=$('mChat');if(!c)return;c.innerHTML=CH.map(x=>{const p=pn(x.i);return `<p><b style="color:${p?.c||'#fff'}">${esc(p?.n||'?')}</b> ${esc(x.x)}</p>`}).join('')||'<p class="small">아직 의견이 없다.</p>';c.scrollTop=c.scrollHeight;
+  const ai=$('mAi');if(ai)ai.textContent=MT.ai||'';
+}
+function renderEnd(){
+  if(meetKey==='end')return;meetKey='end';
+  const w=S.win==='crew';
+  const o=openOv(`<div class="tab" style="max-width:720px"><h2 class="res" style="color:${w?'#59c3e8':'#e5383b'}">${w?'시민 승리':'임포스터 승리'}</h2>
+  <p>${w?'모든 임포스터를 찾아냈다. 생존자는 외계인과 동등한 신분을 얻었다.':'우주선은 임포스터에게 물들었다. 외계인은 만족스럽게 박수를 친다.'}</p>
+  <div class="voters">${S.p.map(x=>`<div class="vt ${x.a?'':'dead'}">${mini(x.c,!x.a)}<span>${esc(x.n)} · ${x.imp?'임포스터':'시민'}</span></div>`).join('')}</div>
+  ${isHost?'<div class="row" style="margin-top:14px"><button class="b-red" id="again">로비로 돌아가기</button></div>':'<p class="small">방장이 다음 판을 열 때까지 기다리세요.</p>'}</div>`);
+  const a=o.querySelector('#again');if(a)a.onclick=()=>{S.ph='lobby';S.r=0;for(const p of S.p){p.a=1;p.imp=0;p.nt=null}meetKey='';closeOv();H.dirty=true;hostPub(true)};
+}
+}
+</script>
+</body>
+</html>
